@@ -21,12 +21,12 @@ namespace SanjeshP.Payeh.Entities.Exam
         [Display(Name = "نوبت آزمون")]
         public virtual ExamSession? ExamSession { get; set; }
 
-        [Required(ErrorMessage = "نوع آزمون الزامی است")]
-        [Display(Name = "نوع آزمون")]
+        [Required(ErrorMessage = "زبان‌های قابل ارائه آزمون الزامی است")]
+        [Display(Name = "زبان‌های قابل ارائه آزمون")]
         public int ExamTypeId { get; set; }
 
         [ForeignKey(nameof(ExamTypeId))]
-        [Display(Name = "نوع آزمون")]
+        [Display(Name = "زبان‌های قابل ارائه آزمون")]
         public virtual Code? ExamType { get; set; }
 
         [Required(ErrorMessage = "نحوه برگزاری آزمون الزامی است")]

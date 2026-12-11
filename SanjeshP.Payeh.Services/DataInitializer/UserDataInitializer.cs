@@ -12,10 +12,7 @@ using System.Linq;
 using System.Text.Json;
 using GroupEntity = SanjeshP.Payeh.Entities.Group.Group;
 using MenuEntity = SanjeshP.Payeh.Entities.Menu.Menu;
-// namespace مربوط به IEFRepository<T> را از لایه Data خودتان اضافه کنید، مثلاً:
-// using SanjeshP.Payeh.Data.Contracts;
 
-// نام کلاس‌های User / Menu / Group با نام namespace هایشان یکی است؛ برای جلوگیری از ابهام alias می‌گیریم.
 using UserEntity = SanjeshP.Payeh.Entities.User.User;
 
 namespace SanjeshP.Payeh.Services.DataInitializer
@@ -57,8 +54,31 @@ namespace SanjeshP.Payeh.Services.DataInitializer
         private readonly IEFRepository<Code> eFCodeRepository;
         private readonly IEFRepository<University> eFUniversityRepository;
 
-        public UserDataInitializer(IEFRepository<Role> eFRoleRepository , IEFRepository<UserEntity> eFUserRepository , IEFRepository<UserProfile> eFUserProfileRepository , IEFRepository<MenuEntity> eFMenuRepository , IEFRepository<GroupEntity> eFGroupRepository , IEFRepository<GroupUsers> eFGroupUsersRepository , IEFRepository<GroupAccessMenus> eFGroupAccessMenusRepository , IEFRepository<UserAccessMenus> eFUserAccessMenusRepository , IEFRepository<UserRole> eFUserRoleRepository , IEFRepository<Code> eFCodeRepository , IEFRepository<University> eFUniversityRepository)
+        public UserDataInitializer(
+            IEFRepository<Role> eFRoleRepository,
+            IEFRepository<UserEntity> eFUserRepository,
+            IEFRepository<UserProfile> eFUserProfileRepository,
+            IEFRepository<MenuEntity> eFMenuRepository,
+            IEFRepository<GroupEntity> eFGroupRepository,
+            IEFRepository<GroupUsers> eFGroupUsersRepository,
+            IEFRepository<GroupAccessMenus> eFGroupAccessMenusRepository,
+            IEFRepository<UserAccessMenus> eFUserAccessMenusRepository,
+            IEFRepository<UserRole> eFUserRoleRepository,
+            IEFRepository<Code> eFCodeRepository,
+            IEFRepository<University> eFUniversityRepository)
         {
+            ArgumentNullException.ThrowIfNull(eFRoleRepository);
+            ArgumentNullException.ThrowIfNull(eFUserRepository);
+            ArgumentNullException.ThrowIfNull(eFUserProfileRepository);
+            ArgumentNullException.ThrowIfNull(eFMenuRepository);
+            ArgumentNullException.ThrowIfNull(eFGroupRepository);
+            ArgumentNullException.ThrowIfNull(eFGroupUsersRepository);
+            ArgumentNullException.ThrowIfNull(eFGroupAccessMenusRepository);
+            ArgumentNullException.ThrowIfNull(eFUserAccessMenusRepository);
+            ArgumentNullException.ThrowIfNull(eFUserRoleRepository);
+            ArgumentNullException.ThrowIfNull(eFCodeRepository);
+            ArgumentNullException.ThrowIfNull(eFUniversityRepository);
+
             this.eFRoleRepository = eFRoleRepository;
             this.eFUserRepository = eFUserRepository;
             this.eFUserProfileRepository = eFUserProfileRepository;
@@ -91,7 +111,7 @@ namespace SanjeshP.Payeh.Services.DataInitializer
             SeedGroupAccessMenus(path, admin.Id);
             SeedUserAccessMenus(path, admin.Id);
             SeedRolesAndAdminRole(path, admin.Id);
-            //SeedCodes(path, admin.Id);
+            SeedCodes(path, admin.Id);
             SeedUniversities(path, admin.Id);
         }
 
@@ -304,7 +324,7 @@ namespace SanjeshP.Payeh.Services.DataInitializer
 
         private void SeedCodes(string path, Guid adminId)
         {
-            var existingCodes = eFCodeRepository.Table
+            var existingCodes = eFCodeRepository.TableNoTracking
                 .IgnoreQueryFilters()
                 .ToList();
 
@@ -549,8 +569,11 @@ namespace SanjeshP.Payeh.Services.DataInitializer
             if (!File.Exists(fullPath))
                 throw new FileNotFoundException($"فایل داده پیش‌فرض پیدا نشد: {fileName}", fullPath);
 
-            return JsonSerializer.Deserialize<List<T>>(File.ReadAllText(fullPath), JsonOptions)
-                   ?? new List<T>();
+            var json = File.ReadAllText(fullPath);
+
+            return JsonSerializer.Deserialize<List<T>>(json, JsonOptions)
+                   ?? throw new InvalidDataException(
+                       $"محتوای فایل {fileName} معتبر نیست؛ مقدار ریشه JSON نمی‌تواند null باشد.");
         }
 
         /// <summary>
