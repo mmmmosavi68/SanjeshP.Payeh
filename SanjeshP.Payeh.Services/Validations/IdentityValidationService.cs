@@ -58,12 +58,14 @@ public sealed class IdentityValidationService
         return normalizedNumber;
     }
 
-    public async Task<string> ValidateExamRegistrationNationalCodeAsync(Guid examId, string? nationalCode, Guid? excludeRegistrationId, CancellationToken cancellationToken)
+    public async Task<string> ValidateExamRegistrationNationalCodeAsync(Guid examId, string? nationalCode, Guid? excludeRegistrationId, CancellationToken cancellationToken, bool isForeignNational = false)
     {
         if (examId == Guid.Empty)
             throw new BadRequestException(ApiMessages.IdentityValidation.M001);
 
-        var normalizedCode = NormalizeNationalCode(nationalCode);
+        var normalizedCode = isForeignNational
+            ? NormalizePassportNumber(nationalCode)
+            : NormalizeNationalCode(nationalCode);
 
         var exists = await _uow.Repository<ExamRegistration>().Entities
             .AnyAsync(
@@ -76,7 +78,9 @@ public sealed class IdentityValidationService
         if (exists)
             throw new AppException(
                 ApiResultStatusCode.Conflict,
-                "این کد ملی قبلاً در این آزمون ثبت‌نام کرده است.");
+                isForeignNational
+                    ? "این شماره گذرنامه قبلاً در این آزمون ثبت‌نام کرده است."
+                    : "این کد ملی قبلاً در این آزمون ثبت‌نام کرده است.");
 
         return normalizedCode;
     }
@@ -115,6 +119,22 @@ public sealed class IdentityValidationService
             throw new BadRequestException(ApiMessages.IdentityValidation.M002);
 
         return normalizedCode!;
+    }
+
+    /// <summary>شماره گذرنامه / شناسه اتباع خارج: حروف انگلیسی و ارقام، ۵ تا ۲۰ کاراکتر</summary>
+    private static string NormalizePassportNumber(string? passportNumber)
+    {
+        var normalized = passportNumber?.Fa2En().Trim().Replace(" ", string.Empty).ToUpperInvariant();
+
+        if (string.IsNullOrEmpty(normalized) ||
+            normalized.Length < 5 ||
+            normalized.Length > 20 ||
+            !normalized.All(c => (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')))
+        {
+            throw new BadRequestException("شماره گذرنامه معتبر نیست (۵ تا ۲۰ حرف انگلیسی یا عدد).");
+        }
+
+        return normalized;
     }
 
     private static string? NormalizeMobileNumber(string? mobileNumber)

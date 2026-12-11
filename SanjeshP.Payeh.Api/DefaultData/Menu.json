@@ -1741,5 +1741,25 @@
     "IsDeleted": false,
     "CreatedBy": "29F48A89-338F-4A3E-B971-EB15F525F920",
     "HostIp": "::2"
+  },
+  {
+    "Id": "00000000-0000-0000-0000-00000000009B",
+    "MenuTitle": "استعلام پرداخت داوطلب تحصیل‌کرده خارج",
+    "ParentId": "00000000-0000-0000-0000-000000000092",
+    "PageCode": 1009,
+    "Path": null,
+    "version": "1",
+    "ControllerName": "ExamRegistrations",
+    "ActionName": "CheckForeignEducationPayment",
+    "ShowMenu": false,
+    "CssClass": "nav-item",
+    "Icon": "shield-check",
+    "Link": "No Link",
+    "CreatedDate": "2026-12-11T00:00:00",
+    "UpdatedDate": null,
+    "IsActive": true,
+    "IsDeleted": false,
+    "CreatedBy": "29F48A89-338F-4A3E-B971-EB15F525F920",
+    "HostIp": "::2"
   }
 ]

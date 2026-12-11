@@ -276,6 +276,9 @@ namespace SanjeshP.Payeh.Data.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasDefaultValueSql("NEWSEQUENTIALID()");
 
+                    b.Property<int?>("AdmissionQuotaId")
+                        .HasColumnType("int");
+
                     b.Property<string>("BirthCertificateNumber")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -289,6 +292,10 @@ namespace SanjeshP.Payeh.Data.Migrations
                     b.Property<DateTime>("CreatedDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("EffectiveGpa")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<string>("EmergencyPhoneNumber")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -299,7 +306,13 @@ namespace SanjeshP.Payeh.Data.Migrations
                     b.Property<Guid>("ExamId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("ExamLanguageId")
+                        .HasColumnType("int");
+
                     b.Property<int>("ExamVenueUniversityId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("FailedCount")
                         .HasColumnType("int");
 
                     b.Property<string>("FatherName")
@@ -310,6 +323,16 @@ namespace SanjeshP.Payeh.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("ForeignEducationPaymentCheckedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ForeignEducationPaymentReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("ForeignGraduationYear")
+                        .HasColumnType("int");
 
                     b.Property<int?>("GenderId")
                         .HasColumnType("int");
@@ -324,6 +347,18 @@ namespace SanjeshP.Payeh.Data.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsEducatedAbroad")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsForeignEducationPaid")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsForeignNational")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsTopTwoPointFivePercentApplicant")
+                        .HasColumnType("bit");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -331,8 +366,8 @@ namespace SanjeshP.Payeh.Data.Migrations
 
                     b.Property<string>("NationalCode")
                         .IsRequired()
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(20)
@@ -341,6 +376,10 @@ namespace SanjeshP.Payeh.Data.Migrations
                     b.Property<string>("StudentNumber")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal?>("TotalGpa")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<Guid>("UniversityExamCapacityId")
                         .HasColumnType("uniqueidentifier");
@@ -355,6 +394,10 @@ namespace SanjeshP.Payeh.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AdmissionQuotaId");
+
+                    b.HasIndex("ExamLanguageId");
 
                     b.HasIndex("ExamVenueUniversityId");
 
@@ -1476,11 +1519,21 @@ namespace SanjeshP.Payeh.Data.Migrations
 
             modelBuilder.Entity("SanjeshP.Payeh.Entities.Exam.ExamRegistration", b =>
                 {
+                    b.HasOne("SanjeshP.Payeh.Entities.Menu.Code", "AdmissionQuota")
+                        .WithMany()
+                        .HasForeignKey("AdmissionQuotaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SanjeshP.Payeh.Entities.Exam.Exam", "Exam")
                         .WithMany("Registrations")
                         .HasForeignKey("ExamId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("SanjeshP.Payeh.Entities.Menu.Code", "ExamLanguage")
+                        .WithMany()
+                        .HasForeignKey("ExamLanguageId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("SanjeshP.Payeh.Entities.University.University", "ExamVenueUniversity")
                         .WithMany()
@@ -1510,7 +1563,11 @@ namespace SanjeshP.Payeh.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("AdmissionQuota");
+
                     b.Navigation("Exam");
+
+                    b.Navigation("ExamLanguage");
 
                     b.Navigation("ExamVenueUniversity");
 

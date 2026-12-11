@@ -61,9 +61,10 @@ namespace SanjeshP.Payeh.Entities.Exam
         [Display(Name = "نام پدر")]
         public string? FatherName { get; set; }
 
-        [Required(ErrorMessage = "کد ملی الزامی است")]
-        [MaxLength(10, ErrorMessage = "کد ملی نباید بیش از 10 کاراکتر باشد")]
-        [Display(Name = "کد ملی")]
+        // برای اتباع ایرانی کد ملی ۱۰ رقمی و برای اتباع خارجی شماره گذرنامه (حداکثر ۲۰ کاراکتر)
+        [Required(ErrorMessage = "کد ملی / شماره گذرنامه الزامی است")]
+        [MaxLength(20, ErrorMessage = "کد ملی / شماره گذرنامه نباید بیش از 20 کاراکتر باشد")]
+        [Display(Name = "کد ملی / شماره گذرنامه")]
         public string NationalCode { get; set; } = string.Empty;
 
         [Display(Name = "جنسیت")]
@@ -94,6 +95,54 @@ namespace SanjeshP.Payeh.Entities.Exam
         [MaxLength(20, ErrorMessage = "شماره تلفن ضروری نباید بیش از 20 کاراکتر باشد")]
         [Display(Name = "تلفن ضروری")]
         public string? EmergencyPhoneNumber { get; set; }
+
+        // ───────────── اطلاعات تکمیلی داوطلب ─────────────
+
+        [Display(Name = "تبعه خارج (دانشجوی بین‌الملل)")]
+        public bool IsForeignNational { get; set; }
+
+        [Display(Name = "زبان آزمون")]
+        public int? ExamLanguageId { get; set; }
+
+        [ForeignKey(nameof(ExamLanguageId))]
+        [Display(Name = "زبان آزمون")]
+        public virtual Code? ExamLanguage { get; set; }
+
+        [Display(Name = "سهمیه پذیرش در آزمون سراسری")]
+        public int? AdmissionQuotaId { get; set; }
+
+        [ForeignKey(nameof(AdmissionQuotaId))]
+        [Display(Name = "سهمیه پذیرش در آزمون سراسری")]
+        public virtual Code? AdmissionQuota { get; set; }
+
+        [Range(0, 50, ErrorMessage = "تعداد مردودی معتبر نیست")]
+        [Display(Name = "تعداد مردودی")]
+        public int? FailedCount { get; set; }
+
+        [Display(Name = "تحصیل‌کرده خارج")]
+        public bool IsEducatedAbroad { get; set; }
+
+        [Display(Name = "سال فارغ‌التحصیلی (تحصیل‌کرده خارج)")]
+        public int? ForeignGraduationYear { get; set; }
+
+        [Display(Name = "پرداخت تحصیل‌کرده خارج تأیید شده است")]
+        public bool IsForeignEducationPaid { get; set; }
+
+        [MaxLength(100)]
+        [Display(Name = "شناسه پیگیری پرداخت تحصیل‌کرده خارج")]
+        public string? ForeignEducationPaymentReference { get; set; }
+
+        [Display(Name = "زمان آخرین استعلام پرداخت")]
+        public DateTime? ForeignEducationPaymentCheckedAt { get; set; }
+
+        [Display(Name = "معدل کل")]
+        public decimal? TotalGpa { get; set; }
+
+        [Display(Name = "معدل دروس موثر")]
+        public decimal? EffectiveGpa { get; set; }
+
+        [Display(Name = "صرفاً متقاضی ۲.۵ درصد برتر")]
+        public bool IsTopTwoPointFivePercentApplicant { get; set; }
 
         [Display(Name = "مقادیر فیلدهای اختصاصی")]
         public virtual ICollection<ExamRegistrationCustomFieldValue> CustomFieldValues { get; set; }

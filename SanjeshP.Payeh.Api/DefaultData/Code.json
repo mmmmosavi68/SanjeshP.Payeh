@@ -2314,6 +2314,260 @@
             "AdditionalInformation": null
           }
         ]
+      },
+      {
+        "Title": "سهمیه پذیرش در آزمون سراسری",
+        "PrimaryCode": 45,
+        "SubCode": 0,
+        "AdditionalInformation": "گروه اطلاعات پایه | منبع: کدینگ استاندارد سهمیه",
+        "Children": [
+          {
+            "Title": "اتباع غیرایرانی",
+            "PrimaryCode": 45,
+            "SubCode": 10,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "استانی خاص",
+            "PrimaryCode": 45,
+            "SubCode": 11,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "استعداد درخشان - المپیاد",
+            "PrimaryCode": 45,
+            "SubCode": 12,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "انتقال از خارج کشور",
+            "PrimaryCode": 45,
+            "SubCode": 13,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "آزاد",
+            "PrimaryCode": 45,
+            "SubCode": 14,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "آزادگان",
+            "PrimaryCode": 45,
+            "SubCode": 15,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "بومی",
+            "PrimaryCode": 45,
+            "SubCode": 16,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "بهیاران",
+            "PrimaryCode": 45,
+            "SubCode": 17,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "خانواده شهدا",
+            "PrimaryCode": 45,
+            "SubCode": 18,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "جانبازان",
+            "PrimaryCode": 45,
+            "SubCode": 19,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "دستیاری مستقیم (1% )",
+            "PrimaryCode": 45,
+            "SubCode": 20,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "رزمندگان و جهادگران",
+            "PrimaryCode": 45,
+            "SubCode": 21,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "سهمیه خانمها",
+            "PrimaryCode": 45,
+            "SubCode": 22,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "شاهد",
+            "PrimaryCode": 45,
+            "SubCode": 23,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "کارکنان",
+            "PrimaryCode": 45,
+            "SubCode": 24,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "منطقه 1",
+            "PrimaryCode": 45,
+            "SubCode": 25,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "منطقه 2",
+            "PrimaryCode": 45,
+            "SubCode": 26,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "منطقه 3",
+            "PrimaryCode": 45,
+            "SubCode": 27,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "کد 6",
+            "PrimaryCode": 45,
+            "SubCode": 28,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "منطقه 4",
+            "PrimaryCode": 45,
+            "SubCode": 29,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "منطقه 5",
+            "PrimaryCode": 45,
+            "SubCode": 30,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "مناطق محروم",
+            "PrimaryCode": 45,
+            "SubCode": 31,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "مربیان",
+            "PrimaryCode": 45,
+            "SubCode": 32,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "مازاد",
+            "PrimaryCode": 45,
+            "SubCode": 33,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "مازاد- مناطق محروم",
+            "PrimaryCode": 45,
+            "SubCode": 34,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "مازاد- استعداد درخشان",
+            "PrimaryCode": 45,
+            "SubCode": 35,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "70%",
+            "PrimaryCode": 45,
+            "SubCode": 36,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "30%",
+            "PrimaryCode": 45,
+            "SubCode": 37,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "20% آزاد",
+            "PrimaryCode": 45,
+            "SubCode": 38,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "هیئت علمی",
+            "PrimaryCode": 45,
+            "SubCode": 39,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "نیروهای مسلح",
+            "PrimaryCode": 45,
+            "SubCode": 40,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "مازاد نیروهای مسلح",
+            "PrimaryCode": 45,
+            "SubCode": 41,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "ندارد",
+            "PrimaryCode": 45,
+            "SubCode": 42,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "نهضت سوادآموزی",
+            "PrimaryCode": 45,
+            "SubCode": 43,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "فرزند و همسر جانباز 25% و بالاتر",
+            "PrimaryCode": 45,
+            "SubCode": 44,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "ایثارگر",
+            "PrimaryCode": 45,
+            "SubCode": 45,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "ایثار",
+            "PrimaryCode": 45,
+            "SubCode": 46,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "مناطق",
+            "PrimaryCode": 45,
+            "SubCode": 47,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "برقراری عدالت آموزشی",
+            "PrimaryCode": 45,
+            "SubCode": 48,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "افزایش ظرفیت در مقطع دکتری عمومی",
+            "PrimaryCode": 45,
+            "SubCode": 49,
+            "AdditionalInformation": null
+          },
+          {
+            "Title": "نهادها",
+            "PrimaryCode": 45,
+            "SubCode": 50,
+            "AdditionalInformation": null
+          }
+        ]
       }
     ]
   

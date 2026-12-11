@@ -30,7 +30,7 @@ public sealed class CreateExamRegistrationDto
     public string? FatherName { get; set; }
 
     [Required(ErrorMessage = "کد ملی الزامی است")]
-    [MaxLength(10)]
+    [MaxLength(20)]
     public string NationalCode { get; set; } = string.Empty;
 
     public int? GenderId { get; set; }
@@ -52,6 +52,37 @@ public sealed class CreateExamRegistrationDto
 
     [MaxLength(20)]
     public string? EmergencyPhoneNumber { get; set; }
+
+    /// <summary>تبعه خارج (دانشجوی بین‌الملل)</summary>
+    public bool IsForeignNational { get; set; }
+
+    /// <summary>زبان آزمون (فقط برای اتباع خارج). از لیست languages در options انتخاب می‌شود.</summary>
+    public int? ExamLanguageId { get; set; }
+    public int? ExamLanguagePrimaryCode { get; set; }
+    public int? ExamLanguageSubCode { get; set; }
+
+    /// <summary>سهمیه پذیرش در آزمون سراسری</summary>
+    public int? AdmissionQuotaId { get; set; }
+    public int? AdmissionQuotaPrimaryCode { get; set; }
+    public int? AdmissionQuotaSubCode { get; set; }
+
+    [Range(0, 50, ErrorMessage = "تعداد مردودی معتبر نیست")]
+    public int? FailedCount { get; set; }
+
+    /// <summary>تحصیل‌کرده خارج</summary>
+    public bool IsEducatedAbroad { get; set; }
+
+    /// <summary>سال فارغ‌التحصیلی؛ در صورت تحصیل‌کرده خارج بودن الزامی است</summary>
+    public int? ForeignGraduationYear { get; set; }
+
+    [Range(0, 20, ErrorMessage = "معدل کل باید بین ۰ تا ۲۰ باشد")]
+    public decimal? TotalGpa { get; set; }
+
+    [Range(0, 20, ErrorMessage = "معدل دروس موثر باید بین ۰ تا ۲۰ باشد")]
+    public decimal? EffectiveGpa { get; set; }
+
+    /// <summary>صرفاً متقاضی ۲.۵ درصد برتر</summary>
+    public bool IsTopTwoPointFivePercentApplicant { get; set; }
 
     public List<ExamRegistrationCustomFieldValueDto> CustomFieldValues { get; set; } = [];
 }

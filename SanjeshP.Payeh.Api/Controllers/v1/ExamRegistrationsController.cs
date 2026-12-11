@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using SanjeshP.Payeh.Api.DTOs.ExamRegistrations;
 using SanjeshP.Payeh.Common;
 using SanjeshP.Payeh.Entities.Exam;
+using SanjeshP.Payeh.Entities.Menu;
 using SanjeshP.Payeh.Entities.University;
 using SanjeshP.Payeh.Services.Exams;
 using SanjeshP.Payeh.WebFramework.Api;
@@ -30,6 +31,20 @@ public sealed class ExamRegistrationsController : BaseController
             return null;
 
         return await _codes.ResolveIdAsync(genderId, primaryCode, subCode, null, ApiMessages.Lookup.GenderInvalid, cancellationToken);
+    }
+
+    private static readonly ApiMessage ExamLanguageInvalid =
+        new("LOOKUP_REG_001", "زبان آزمون انتخاب‌شده معتبر نیست.");
+
+    private static readonly ApiMessage AdmissionQuotaInvalid =
+        new("LOOKUP_REG_002", "سهمیه انتخاب‌شده معتبر نیست.");
+
+    private async Task<int?> ResolveOptionalCodeIdAsync(int? id, int? primaryCode, int? subCode, ApiMessage invalidMessage, CancellationToken cancellationToken)
+    {
+        if (!id.HasValue && !primaryCode.HasValue && !subCode.HasValue)
+            return null;
+
+        return await _codes.ResolveIdAsync(id, primaryCode, subCode, null, invalidMessage, cancellationToken);
     }
 
     /// <summary>
@@ -128,7 +143,15 @@ public sealed class ExamRegistrationsController : BaseController
                     OptionsJson = x.OptionsJson,
                     ValidationJson = x.ValidationJson,
                     DisplayOrder = x.DisplayOrder
-                }).ToList()
+                }).ToList(),
+
+            ExamLanguages = (await _service.GetExamLanguagesAsync(examId, cancellationToken))
+                .Select(MapToCodeOption)
+                .ToList(),
+
+            AdmissionQuotas = (await _service.GetAdmissionQuotasAsync(cancellationToken))
+                .Select(MapToCodeOption)
+                .ToList()
         };
 
         return new ApiResult<ExamRegistrationOptionsDto>(
@@ -136,6 +159,30 @@ public sealed class ExamRegistrationsController : BaseController
             ApiResultStatusCode.Success,
             result);
     }
+    /// <summary>
+    /// استعلام پرداخت داوطلب تحصیل‌کرده خارج (بر اساس کد ملی/گذرنامه و سال فارغ‌التحصیلی)
+    /// </summary>
+    [HttpPost("foreign-education-payment-check")]
+    [ProducesResponseType(typeof(ApiResult<ForeignEducationPaymentCheckResultDto>), StatusCodes.Status200OK)]
+    public async Task<ApiResult<ForeignEducationPaymentCheckResultDto>> CheckForeignEducationPayment([FromBody] ForeignEducationPaymentCheckRequestDto dto, CancellationToken cancellationToken)
+    {
+        var result = await _service.CheckForeignEducationPaymentAsync(
+            dto.ExamId,
+            dto.NationalCode,
+            dto.GraduationYear,
+            cancellationToken);
+
+        return new ApiResult<ForeignEducationPaymentCheckResultDto>(
+            true,
+            ApiResultStatusCode.Success,
+            new ForeignEducationPaymentCheckResultDto
+            {
+                IsPaid = result.IsPaid,
+                Reference = result.Reference,
+                Message = result.Message
+            });
+    }
+
     /// <summary>
     /// ثبت اطلاعات داوطلب توسط کارشناس واردشده به سامانه
     /// </summary>
@@ -160,7 +207,18 @@ public sealed class ExamRegistrationsController : BaseController
             StudentNumber = dto.StudentNumber,
             EntryYear = dto.EntryYear,
             PhoneNumber = dto.PhoneNumber,
-            EmergencyPhoneNumber = dto.EmergencyPhoneNumber
+            EmergencyPhoneNumber = dto.EmergencyPhoneNumber,
+            IsForeignNational = dto.IsForeignNational,
+            ExamLanguageId = dto.IsForeignNational
+                ? await ResolveOptionalCodeIdAsync(dto.ExamLanguageId, dto.ExamLanguagePrimaryCode, dto.ExamLanguageSubCode, ExamLanguageInvalid, cancellationToken)
+                : null,
+            AdmissionQuotaId = await ResolveOptionalCodeIdAsync(dto.AdmissionQuotaId, dto.AdmissionQuotaPrimaryCode, dto.AdmissionQuotaSubCode, AdmissionQuotaInvalid, cancellationToken),
+            FailedCount = dto.FailedCount,
+            IsEducatedAbroad = dto.IsEducatedAbroad,
+            ForeignGraduationYear = dto.IsEducatedAbroad ? dto.ForeignGraduationYear : null,
+            TotalGpa = dto.TotalGpa,
+            EffectiveGpa = dto.EffectiveGpa,
+            IsTopTwoPointFivePercentApplicant = dto.IsTopTwoPointFivePercentApplicant
         };
 
         var customValues = dto.CustomFieldValues?
@@ -244,7 +302,18 @@ public sealed class ExamRegistrationsController : BaseController
             StudentNumber = dto.StudentNumber,
             EntryYear = dto.EntryYear,
             PhoneNumber = dto.PhoneNumber,
-            EmergencyPhoneNumber = dto.EmergencyPhoneNumber
+            EmergencyPhoneNumber = dto.EmergencyPhoneNumber,
+            IsForeignNational = dto.IsForeignNational,
+            ExamLanguageId = dto.IsForeignNational
+                ? await ResolveOptionalCodeIdAsync(dto.ExamLanguageId, dto.ExamLanguagePrimaryCode, dto.ExamLanguageSubCode, ExamLanguageInvalid, cancellationToken)
+                : null,
+            AdmissionQuotaId = await ResolveOptionalCodeIdAsync(dto.AdmissionQuotaId, dto.AdmissionQuotaPrimaryCode, dto.AdmissionQuotaSubCode, AdmissionQuotaInvalid, cancellationToken),
+            FailedCount = dto.FailedCount,
+            IsEducatedAbroad = dto.IsEducatedAbroad,
+            ForeignGraduationYear = dto.IsEducatedAbroad ? dto.ForeignGraduationYear : null,
+            TotalGpa = dto.TotalGpa,
+            EffectiveGpa = dto.EffectiveGpa,
+            IsTopTwoPointFivePercentApplicant = dto.IsTopTwoPointFivePercentApplicant
         };
 
         var customValues = dto.CustomFieldValues?
@@ -305,6 +374,17 @@ public sealed class ExamRegistrationsController : BaseController
         };
     }
 
+    private static ExamRegistrationCodeOptionDto MapToCodeOption(Code code)
+    {
+        return new ExamRegistrationCodeOptionDto
+        {
+            Id = code.Id,
+            PrimaryCode = code.PrimaryCode,
+            SubCode = code.SubCode,
+            Title = code.Title
+        };
+    }
+
     private static ExamRegistrationDto MapToDto(ExamRegistration item)
     {
         return new ExamRegistrationDto
@@ -330,6 +410,24 @@ public sealed class ExamRegistrationsController : BaseController
             EntryYear = item.EntryYear,
             PhoneNumber = item.PhoneNumber,
             EmergencyPhoneNumber = item.EmergencyPhoneNumber,
+            IsForeignNational = item.IsForeignNational,
+            ExamLanguageId = item.ExamLanguageId,
+            ExamLanguagePrimaryCode = item.ExamLanguage?.PrimaryCode,
+            ExamLanguageSubCode = item.ExamLanguage?.SubCode,
+            ExamLanguageTitle = item.ExamLanguage?.Title,
+            AdmissionQuotaId = item.AdmissionQuotaId,
+            AdmissionQuotaPrimaryCode = item.AdmissionQuota?.PrimaryCode,
+            AdmissionQuotaSubCode = item.AdmissionQuota?.SubCode,
+            AdmissionQuotaTitle = item.AdmissionQuota?.Title,
+            FailedCount = item.FailedCount,
+            IsEducatedAbroad = item.IsEducatedAbroad,
+            ForeignGraduationYear = item.ForeignGraduationYear,
+            IsForeignEducationPaid = item.IsForeignEducationPaid,
+            ForeignEducationPaymentReference = item.ForeignEducationPaymentReference,
+            ForeignEducationPaymentCheckedAt = item.ForeignEducationPaymentCheckedAt,
+            TotalGpa = item.TotalGpa,
+            EffectiveGpa = item.EffectiveGpa,
+            IsTopTwoPointFivePercentApplicant = item.IsTopTwoPointFivePercentApplicant,
             CreatedDate = item.CreatedDate,
             CustomFieldValues = item.CustomFieldValues?
                 .Select(x => new ExamRegistrationCustomFieldValueResultDto

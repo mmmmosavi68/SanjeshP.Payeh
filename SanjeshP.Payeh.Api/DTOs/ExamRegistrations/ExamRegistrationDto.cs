@@ -23,6 +23,24 @@ public sealed class ExamRegistrationDto
     public int? EntryYear { get; set; }
     public string? PhoneNumber { get; set; }
     public string? EmergencyPhoneNumber { get; set; }
+    public bool IsForeignNational { get; set; }
+    public int? ExamLanguageId { get; set; }
+    public int? ExamLanguagePrimaryCode { get; set; }
+    public int? ExamLanguageSubCode { get; set; }
+    public string? ExamLanguageTitle { get; set; }
+    public int? AdmissionQuotaId { get; set; }
+    public int? AdmissionQuotaPrimaryCode { get; set; }
+    public int? AdmissionQuotaSubCode { get; set; }
+    public string? AdmissionQuotaTitle { get; set; }
+    public int? FailedCount { get; set; }
+    public bool IsEducatedAbroad { get; set; }
+    public int? ForeignGraduationYear { get; set; }
+    public bool IsForeignEducationPaid { get; set; }
+    public string? ForeignEducationPaymentReference { get; set; }
+    public DateTime? ForeignEducationPaymentCheckedAt { get; set; }
+    public decimal? TotalGpa { get; set; }
+    public decimal? EffectiveGpa { get; set; }
+    public bool IsTopTwoPointFivePercentApplicant { get; set; }
     public DateTime CreatedDate { get; set; }
     public List<ExamRegistrationCustomFieldValueResultDto> CustomFieldValues { get; set; } = [];
 }

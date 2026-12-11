@@ -41,6 +41,22 @@ public class ExamRegistrationConfiguration
             .HasForeignKey(x => x.GenderId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(x => x.ExamLanguage)
+            .WithMany()
+            .HasForeignKey(x => x.ExamLanguageId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(x => x.AdmissionQuota)
+            .WithMany()
+            .HasForeignKey(x => x.AdmissionQuotaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(x => x.TotalGpa).HasPrecision(5, 2);
+        builder.Property(x => x.EffectiveGpa).HasPrecision(5, 2);
+
+        builder.HasIndex(x => x.ExamLanguageId);
+        builder.HasIndex(x => x.AdmissionQuotaId);
+
         // یکتایی کد ملی در هر آزمون برای ثبت‌نام‌های حذف‌نشده
         builder.HasIndex(x => new { x.ExamId, x.NationalCode })
             .IsUnique()

@@ -7,6 +7,7 @@ using SanjeshP.Payeh.Common.Exceptions;
 using SanjeshP.Payeh.Common.Utilities;
 using SanjeshP.Payeh.Data;
 using SanjeshP.Payeh.Entities.Exam;
+using SanjeshP.Payeh.Entities.Menu;
 using SanjeshP.Payeh.Entities.University;
 using SanjeshP.Payeh.Services.Validations;
 
@@ -16,11 +17,22 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
 {
     private readonly IUnitOfWork _uow;
     private readonly IIdentityValidationService _identityValidation;
+    private readonly IForeignEducationPaymentService _foreignEducationPayment;
 
-    public ExamRegistrationService(IUnitOfWork uow, IIdentityValidationService identityValidation)
+    /// <summary>PrimaryCode گروه «زبان دفترچه آزمون» در جدول Codes</summary>
+    public const int ExamLanguagePrimaryCode = 42;
+
+    /// <summary>PrimaryCode گروه «سهمیه پذیرش در آزمون سراسری» در جدول Codes</summary>
+    public const int AdmissionQuotaPrimaryCode = 45;
+
+    public ExamRegistrationService(
+        IUnitOfWork uow,
+        IIdentityValidationService identityValidation,
+        IForeignEducationPaymentService foreignEducationPayment)
     {
         _uow = uow;
         _identityValidation = identityValidation;
+        _foreignEducationPayment = foreignEducationPayment;
     }
 
     public async Task<List<University>> GetAccessibleUniversitiesAsync(Guid userId, CancellationToken cancellationToken)
@@ -53,8 +65,9 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
             .AsNoTracking()
             .Where(x =>
                 x.IsActive &&
-                x.RegistrationStartDate <= now &&
-                x.RegistrationEndDate >= now &&
+                ((x.RegistrationStartDate <= now && x.RegistrationEndDate >= now) ||
+                 (x.EditStartDate != null && x.EditEndDate != null &&
+                  x.EditStartDate <= now && x.EditEndDate >= now)) &&
                 x.UniversityExamCapacities.Any(c =>
                     c.IsActive &&
                     c.University.IsActive &&
@@ -137,7 +150,8 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
                 registration.ExamId,
                 registration.NationalCode,
                 null,
-                cancellationToken);
+                cancellationToken,
+                registration.IsForeignNational);
 
         registration.PhoneNumber = await _identityValidation
             .ValidateExamRegistrationMobileNumberAsync(
@@ -211,6 +225,8 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
             registration.ExamId,
             customFieldValues,
             cancellationToken);
+
+        await NormalizeAndValidateExtraFieldsAsync(registration, null, cancellationToken);
 
         registration.Id = Guid.NewGuid();
         registration.CreatedBy = createdBy;
@@ -315,7 +331,8 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
                 item.ExamId,
                 updatedRegistration.NationalCode,
                 id,
-                cancellationToken);
+                cancellationToken,
+                updatedRegistration.IsForeignNational);
 
         var phoneNumber = await _identityValidation
             .ValidateExamRegistrationMobileNumberAsync(
@@ -386,6 +403,9 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
             customFieldValues,
             cancellationToken);
 
+        updatedRegistration.NationalCode = nationalCode;
+        await NormalizeAndValidateExtraFieldsAsync(updatedRegistration, item, cancellationToken);
+
         item.ExamVenueUniversityId = updatedRegistration.ExamVenueUniversityId;
         item.UniversityExamCapacityId = updatedRegistration.UniversityExamCapacityId;
         item.UniversityExamGuestCapacityId = updatedRegistration.UniversityExamGuestCapacityId;
@@ -400,6 +420,18 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
         item.EntryYear = updatedRegistration.EntryYear;
         item.PhoneNumber = phoneNumber;
         item.EmergencyPhoneNumber = NullIfWhiteSpace(updatedRegistration.EmergencyPhoneNumber);
+        item.IsForeignNational = updatedRegistration.IsForeignNational;
+        item.ExamLanguageId = updatedRegistration.ExamLanguageId;
+        item.AdmissionQuotaId = updatedRegistration.AdmissionQuotaId;
+        item.FailedCount = updatedRegistration.FailedCount;
+        item.IsEducatedAbroad = updatedRegistration.IsEducatedAbroad;
+        item.ForeignGraduationYear = updatedRegistration.ForeignGraduationYear;
+        item.IsForeignEducationPaid = updatedRegistration.IsForeignEducationPaid;
+        item.ForeignEducationPaymentReference = updatedRegistration.ForeignEducationPaymentReference;
+        item.ForeignEducationPaymentCheckedAt = updatedRegistration.ForeignEducationPaymentCheckedAt;
+        item.TotalGpa = updatedRegistration.TotalGpa;
+        item.EffectiveGpa = updatedRegistration.EffectiveGpa;
+        item.IsTopTwoPointFivePercentApplicant = updatedRegistration.IsTopTwoPointFivePercentApplicant;
         item.UpdatedDate = DateTime.UtcNow;
 
         foreach (var oldValue in item.CustomFieldValues.Where(x => !x.IsDeleted))
@@ -444,6 +476,9 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
                 .ThenInclude(x => x.ExamCustomField)
             .Include(x => x.University)
             .Include(x => x.ExamVenueUniversity)
+            .Include(x => x.Gender)
+            .Include(x => x.ExamLanguage)
+            .Include(x => x.AdmissionQuota)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
         if (item is null)
@@ -480,6 +515,9 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
                 x.UniversityId == universityId)
             .Include(x => x.University)
             .Include(x => x.ExamVenueUniversity)
+            .Include(x => x.Gender)
+            .Include(x => x.ExamLanguage)
+            .Include(x => x.AdmissionQuota)
             .Include(x => x.CustomFieldValues)
                 .ThenInclude(x => x.ExamCustomField)
             .OrderByDescending(x => x.CreatedDate)
@@ -592,6 +630,182 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
                 "شما به این دانشگاه دسترسی ندارید.");
     }
 
+    // ───────────────────────── فیلدهای تکمیلی داوطلب ─────────────────────────
+
+    /// <summary>
+    /// اعتبارسنجی و نرمال‌سازی: تبعه خارج/زبان آزمون، سهمیه، معدل‌ها، تحصیل‌کرده خارج و استعلام پرداخت.
+    /// <paramref name="existing"/> هنگام ویرایش، رکورد فعلی است (برای جلوگیری از استعلام تکراری).
+    /// </summary>
+    private async Task NormalizeAndValidateExtraFieldsAsync(
+        ExamRegistration registration,
+        ExamRegistration? existing,
+        CancellationToken cancellationToken)
+    {
+        var examId = existing?.ExamId ?? registration.ExamId;
+
+        // ── تبعه خارج و زبان آزمون ──
+        if (registration.IsForeignNational)
+        {
+            if (!registration.ExamLanguageId.HasValue)
+                throw new BadRequestException("برای اتباع خارج، انتخاب زبان آزمون الزامی است.");
+
+            var languages = await GetExamLanguagesAsync(examId, cancellationToken);
+
+            if (!languages.Any(x => x.Id == registration.ExamLanguageId.Value))
+                throw new BadRequestException("زبان انتخاب‌شده جزو زبان‌های فعال این آزمون نیست.");
+        }
+        else
+        {
+            registration.ExamLanguageId = null;
+        }
+
+        // ── سهمیه ──
+        if (registration.AdmissionQuotaId.HasValue)
+        {
+            var quotaExists = await _uow.Repository<Code>().Entities
+                .AsNoTracking()
+                .AnyAsync(
+                    x => x.Id == registration.AdmissionQuotaId.Value &&
+                         x.PrimaryCode == AdmissionQuotaPrimaryCode &&
+                         x.SubCode > 0 &&
+                         x.IsActive,
+                    cancellationToken);
+
+            if (!quotaExists)
+                throw new BadRequestException("سهمیه انتخاب‌شده معتبر نیست.");
+        }
+
+        // ── تعداد مردودی و معدل‌ها ──
+        if (registration.FailedCount is < 0 or > 50)
+            throw new BadRequestException("تعداد مردودی معتبر نیست.");
+
+        registration.TotalGpa = NormalizeGpa(registration.TotalGpa, "معدل کل");
+        registration.EffectiveGpa = NormalizeGpa(registration.EffectiveGpa, "معدل دروس موثر");
+
+        // ── تحصیل‌کرده خارج + استعلام پرداخت ──
+        if (!registration.IsEducatedAbroad)
+        {
+            registration.ForeignGraduationYear = null;
+            registration.IsForeignEducationPaid = false;
+            registration.ForeignEducationPaymentReference = null;
+            registration.ForeignEducationPaymentCheckedAt = null;
+            return;
+        }
+
+        var year = registration.ForeignGraduationYear;
+
+        if (!year.HasValue)
+            throw new BadRequestException("برای داوطلب تحصیل‌کرده خارج، سال فارغ‌التحصیلی الزامی است.");
+
+        // سال شمسی (۱۳۰۰ تا ۱۵۰۰) یا میلادی (۱۹۵۰ تا ۲۱۰۰)
+        var validYear = (year.Value >= 1300 && year.Value <= 1500) ||
+                        (year.Value >= 1950 && year.Value <= 2100);
+
+        if (!validYear)
+            throw new BadRequestException("سال فارغ‌التحصیلی معتبر نیست.");
+
+        var alreadyVerified =
+            existing is not null &&
+            existing.IsEducatedAbroad &&
+            existing.IsForeignEducationPaid &&
+            existing.ForeignGraduationYear == year &&
+            string.Equals(existing.NationalCode, registration.NationalCode, StringComparison.OrdinalIgnoreCase);
+
+        if (alreadyVerified)
+        {
+            registration.IsForeignEducationPaid = true;
+            registration.ForeignEducationPaymentReference = existing!.ForeignEducationPaymentReference;
+            registration.ForeignEducationPaymentCheckedAt = existing.ForeignEducationPaymentCheckedAt;
+            return;
+        }
+
+        var payment = await CheckForeignEducationPaymentAsync(
+            examId,
+            registration.NationalCode,
+            year.Value,
+            cancellationToken);
+
+        if (!payment.IsPaid)
+            throw new BadRequestException(
+                string.IsNullOrWhiteSpace(payment.Message)
+                    ? "پرداخت مربوط به داوطلبان تحصیل‌کرده خارج انجام نشده است."
+                    : payment.Message!);
+
+        registration.IsForeignEducationPaid = true;
+        registration.ForeignEducationPaymentReference = NullIfWhiteSpace(payment.Reference);
+        registration.ForeignEducationPaymentCheckedAt = DateTime.UtcNow;
+    }
+
+    public Task<ForeignEducationPaymentCheckResult> CheckForeignEducationPaymentAsync(
+        Guid examId,
+        string nationalCode,
+        int graduationYear,
+        CancellationToken cancellationToken)
+    {
+        return _foreignEducationPayment.CheckPaymentAsync(
+            new ForeignEducationPaymentCheckRequest(examId, nationalCode.Trim(), graduationYear),
+            cancellationToken);
+    }
+
+    private static decimal? NormalizeGpa(decimal? value, string title)
+    {
+        if (!value.HasValue)
+            return null;
+
+        if (value.Value < 0 || value.Value > 20)
+            throw new BadRequestException($"{title} باید بین ۰ تا ۲۰ باشد.");
+
+        return Math.Round(value.Value, 2);
+    }
+
+    /// <summary>
+    /// زبان‌های فعال آزمون: کدهای گروه «زبان دفترچه آزمون» که عنوانشان در عنوان
+    /// «زبان‌های قابل ارائه آزمون» (ExamType) تعریف آزمون آمده باشد.
+    /// مثال: «فارسی و انگلیسی» ⇒ [فارسی، انگلیسی]. اگر هیچ تطابقی نبود، همه زبان‌های فعال برگردانده می‌شود.
+    /// </summary>
+    public async Task<List<Code>> GetExamLanguagesAsync(Guid examId, CancellationToken cancellationToken)
+    {
+        var examTypeTitle = await _uow.Repository<Exam>().Entities
+            .AsNoTracking()
+            .Where(x => x.Id == examId)
+            .Select(x => x.ExamType != null ? x.ExamType.Title : null)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        var all = await _uow.Repository<Code>().Entities
+            .AsNoTracking()
+            .Where(x => x.PrimaryCode == ExamLanguagePrimaryCode && x.SubCode > 0 && x.IsActive)
+            .OrderBy(x => x.SubCode)
+            .ToListAsync(cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(examTypeTitle))
+            return all;
+
+        var normalizedExamType = NormalizeTitle(examTypeTitle);
+
+        var matched = all
+            .Where(x => normalizedExamType.Contains(NormalizeTitle(x.Title), StringComparison.Ordinal))
+            .ToList();
+
+        return matched.Count > 0 ? matched : all;
+    }
+
+    public async Task<List<Code>> GetAdmissionQuotasAsync(CancellationToken cancellationToken)
+    {
+        return await _uow.Repository<Code>().Entities
+            .AsNoTracking()
+            .Where(x => x.PrimaryCode == AdmissionQuotaPrimaryCode && x.SubCode > 0 && x.IsActive)
+            .OrderBy(x => x.SubCode)
+            .ToListAsync(cancellationToken);
+    }
+
+    private static string NormalizeTitle(string value) =>
+        value.Replace('ي', 'ی')
+             .Replace('ك', 'ک')
+             .Replace("\u200c", string.Empty)
+             .Replace(" ", string.Empty)
+             .Trim()
+             .ToLowerInvariant();
+
     private static string? NullIfWhiteSpace(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -632,8 +846,9 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
             .AnyAsync(x =>
                 x.Id == examId &&
                 x.IsActive &&
-                x.RegistrationStartDate <= now &&
-                x.RegistrationEndDate >= now,
+                ((x.RegistrationStartDate <= now && x.RegistrationEndDate >= now) ||
+                 (x.EditStartDate != null && x.EditEndDate != null &&
+                  x.EditStartDate <= now && x.EditEndDate >= now)),
                 cancellationToken);
 
         if (!examExists)
