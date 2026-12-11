@@ -111,7 +111,7 @@ namespace SanjeshP.Payeh.Services.DataInitializer
             SeedGroupAccessMenus(path, admin.Id);
             SeedUserAccessMenus(path, admin.Id);
             SeedRolesAndAdminRole(path, admin.Id);
-            SeedCodes(path, admin.Id);
+            SeedCodes(path);
             SeedUniversities(path, admin.Id);
         }
 
@@ -322,7 +322,7 @@ namespace SanjeshP.Payeh.Services.DataInitializer
 
         // ─────────────────────────────── Code ───────────────────────────────
 
-        private void SeedCodes(string path, Guid adminId)
+        private void SeedCodes(string path)
         {
             var existingCodes = eFCodeRepository.TableNoTracking
                 .IgnoreQueryFilters()
@@ -330,12 +330,83 @@ namespace SanjeshP.Payeh.Services.DataInitializer
 
             var codeItems = ReadJson<CodeSeedItem>(path, "Code.json");
 
+            // Id داخل JSON شناسه مرجع فایل است؛ ممکن است با Id دیتابیس یکسان نباشد.
+            // بنابراین Id دیتابیس را تولید می‌کند و ParentId از طریق این نگاشت resolve می‌شود.
+            var codesBySourceId = new Dictionary<int, Code>();
+
             foreach (var item in codeItems)
             {
-                SeedCodeItem(item, null, adminId, existingCodes);
+                if (item.Id <= 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Id کد «{item.Title}» باید بزرگ‌تر از صفر باشد.");
+                }
+
+                int? actualParentId = null;
+
+                if (item.ParentId.HasValue)
+                {
+                    if (!codesBySourceId.TryGetValue(item.ParentId.Value, out var parent))
+                    {
+                        throw new InvalidOperationException(
+                            $"والد کد «{item.Title}» با Id={item.ParentId.Value} در Code.json پیدا نشد " +
+                            "یا قبل از فرزند تعریف نشده است.");
+                    }
+
+                    actualParentId = parent.Id;
+                }
+
+                var code = existingCodes.FirstOrDefault(p =>
+                    p.ParentId == actualParentId &&
+                    p.PrimaryCode == item.PrimaryCode &&
+                    p.SubCode == item.SubCode);
+
+                var isNew = code == null;
+
+                if (isNew)
+                    code = new Code();
+
+                // تمام ستون‌های قابل‌مقداردهی جدول Code از فایل خوانده می‌شوند.
+                // Id عمداً تنظیم نمی‌شود؛ چون شناسه‌ی Identity دیتابیس است.
+                code!.Title = item.Title;
+                code.ParentId = actualParentId;
+                code.StandardCode = item.StandardCode;
+                code.PrimaryCode = item.PrimaryCode;
+                code.SubCode = item.SubCode;
+                code.AdditionalInformation = item.AdditionalInformation;
+
+                code.CreatedDate = item.CreatedDate;
+                code.UpdatedDate = item.UpdatedDate;
+                code.IsActive = item.IsActive;
+                code.IsDeleted = item.IsDeleted;
+                code.CreatedBy = item.CreatedBy;
+                code.HostIp = item.HostIp;
+
+                if (isNew)
+                {
+                    eFCodeRepository.Add(code);
+
+                    if (code.Id <= 0)
+                    {
+                        throw new InvalidOperationException(
+                            $"پس از درج کد «{item.Title}»، شناسه دیتابیس تولید نشد. " +
+                            "بررسی کنید متد Add تغییرات را ذخیره می‌کند.");
+                    }
+
+                    existingCodes.Add(code);
+                }
+                else
+                {
+                    eFCodeRepository.Update(code);
+                }
+
+                if (!codesBySourceId.TryAdd(item.Id, code))
+                {
+                    throw new InvalidOperationException(
+                        $"Id تکراری {item.Id} در فایل Code.json وجود دارد.");
+                }
             }
         }
-
 
         private void SeedUniversities(string path, Guid adminId)
         {
@@ -483,72 +554,35 @@ namespace SanjeshP.Payeh.Services.DataInitializer
 
 
 
-        private void SeedCodeItem(CodeSeedItem item, int? parentId, Guid adminId, List<Code> existingCodes)
-        {
-            // شناسایی رکورد بر اساس ساختار والد و کدهای اصلی و فرعی
-            var code = existingCodes.FirstOrDefault(p =>
-                p.ParentId == parentId &&
-                p.PrimaryCode == item.PrimaryCode &&
-                p.SubCode == item.SubCode);
-
-            var isNew = code == null;
-
-            if (isNew)
-            {
-                code = new Code();
-            }
-
-            code.Title = item.Title;
-            code.ParentId = parentId;
-            code.StandardCode = item.StandardCode;
-            code.PrimaryCode = item.PrimaryCode;
-            code.SubCode = item.SubCode;
-            code.AdditionalInformation = item.AdditionalInformation;
-
-            code.IsActive = true;
-            code.IsDeleted = false;
-
-            if (isNew)
-            {
-                Stamp(code!, adminId);
-                eFCodeRepository.Add(code!);
-
-                existingCodes.Add(code!);
-            }
-            else
-            {
-                code!.UpdatedDate = DateTime.UtcNow;
-                eFCodeRepository.Update(code);
-            }
-
-            // ابتدا والد ذخیره شده تا شناسه آن برای فرزندان موجود باشد.
-            if (item.Children == null)
-                return;
-
-            foreach (var child in item.Children)
-            {
-                SeedCodeItem(
-                    child,
-                    code!.Id,
-                    adminId,
-                    existingCodes);
-            }
-        }
-
-        // مدل فایل JSON
+        // مدل تخت فایل Code.json؛ ستون‌ها مطابق جدول Code هستند.
         private sealed class CodeSeedItem
         {
+            // شناسه مرجع در فایل؛ برای اتصال ParentId استفاده می‌شود و در دیتابیس درج نمی‌شود.
+            public int Id { get; set; }
+
             public string Title { get; set; } = string.Empty;
+
+            public int? ParentId { get; set; }
 
             public int? StandardCode { get; set; }
 
-            public int? PrimaryCode { get; set; }
+            public int PrimaryCode { get; set; }
 
-            public int? SubCode { get; set; }
+            public int SubCode { get; set; }
 
             public string? AdditionalInformation { get; set; }
 
-            public List<CodeSeedItem>? Children { get; set; }
+            public DateTime CreatedDate { get; set; }
+
+            public DateTime? UpdatedDate { get; set; }
+
+            public bool IsActive { get; set; }
+
+            public bool IsDeleted { get; set; }
+
+            public Guid CreatedBy { get; set; }
+
+            public string HostIp { get; set; } = string.Empty;
         }
 
 
