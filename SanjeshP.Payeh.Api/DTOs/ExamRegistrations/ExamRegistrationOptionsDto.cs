@@ -56,6 +56,12 @@ public sealed class ExamRegistrationCapacityOptionDto
 
     public Guid? UniversityExamGuestCapacityId { get; set; }
     public int? GuestCapacity { get; set; }
+
+    /// <summary>
+    /// ظرفیت باقی‌مانده برای دانشگاه داوطلب در این محل آزمون
+    /// </summary>
+    public int? RemainingCapacity { get; set; }
+
 }
 
 public sealed class ExamRegistrationCustomFieldDto

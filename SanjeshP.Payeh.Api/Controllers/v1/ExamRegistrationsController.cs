@@ -98,13 +98,18 @@ public sealed class ExamRegistrationsController : BaseController
     /// </summary>
     [HttpGet("options")]
     [ProducesResponseType(typeof(ApiResult<ExamRegistrationOptionsDto>), StatusCodes.Status200OK)]
-    public async Task<ApiResult<ExamRegistrationOptionsDto>> GetRegistrationOptions([FromQuery] Guid examId, [FromQuery] int universityId, CancellationToken cancellationToken)
+    public async Task<ApiResult<ExamRegistrationOptionsDto>> GetRegistrationOptions(
+    [FromQuery] Guid examId,
+    [FromQuery] int universityId,
+    [FromQuery] Guid? registrationId,
+    CancellationToken cancellationToken)
     {
         var options = await _service.GetRegistrationOptionsAsync(
-            examId,
-            universityId,
-            CurrentUserId,
-            cancellationToken);
+     examId,
+     universityId,
+     CurrentUserId,
+     registrationId,
+     cancellationToken);
 
         var result = new ExamRegistrationOptionsDto
         {
@@ -126,7 +131,8 @@ public sealed class ExamRegistrationsController : BaseController
                         : guestCapacity?.Id,
                     GuestCapacity = isOwnUniversity
                         ? null
-                        : guestCapacity?.Capacity
+                        : guestCapacity?.Capacity,
+                    RemainingCapacity = options.RemainingCapacities.GetValueOrDefault(x.Id),
                 };
             }).ToList(),
 

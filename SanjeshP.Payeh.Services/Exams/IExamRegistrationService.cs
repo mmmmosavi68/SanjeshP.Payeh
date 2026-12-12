@@ -21,11 +21,15 @@ public interface IExamRegistrationService
 
     Task SoftDeleteAsync(Guid id, Guid userId, CancellationToken cancellationToken);
 
-    Task<(List<UniversityExamCapacity> Capacities, List<ExamCustomField> CustomFields)>
+    Task<(
+        List<UniversityExamCapacity> Capacities,
+        List<ExamCustomField> CustomFields,
+        Dictionary<Guid, int?> RemainingCapacities)>
     GetRegistrationOptionsAsync(
         Guid examId,
         int universityId,
         Guid userId,
+        Guid? registrationId,
         CancellationToken cancellationToken);
 
     /// <summary>زبان‌های فعال آزمون (متناسب با «زبان‌های قابل ارائه آزمون» در تعریف آزمون)</summary>

@@ -179,10 +179,12 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
             if (capacity.OwnCapacity.HasValue)
             {
                 var ownCount = await _uow.Repository<ExamRegistration>().Entities
-                    .CountAsync(
-                        x => x.UniversityExamCapacityId == capacity.Id &&
-                             x.UniversityId == capacity.UniversityId,
-                        cancellationToken);
+     .CountAsync(
+         x => x.UniversityExamCapacityId == capacity.Id &&
+              x.UniversityId == capacity.UniversityId &&
+              x.IsActive &&
+              !x.IsDeleted,
+         cancellationToken);
 
                 if (ownCount >= capacity.OwnCapacity.Value)
                     throw new BadRequestException(ApiMessages.ExamRegistration.M014);
@@ -200,10 +202,11 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
 
             if (guestCapacity is null)
                 throw new BadRequestException(ApiMessages.ExamRegistration.M016);
-
             var guestCount = await _uow.Repository<ExamRegistration>().Entities
                 .CountAsync(
-                    x => x.UniversityExamGuestCapacityId == guestCapacity.Id,
+                    x => x.UniversityExamGuestCapacityId == guestCapacity.Id &&
+                         x.IsActive &&
+                         !x.IsDeleted,
                     cancellationToken);
 
             if (guestCount >= guestCapacity.Capacity)
@@ -213,9 +216,11 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
         if (capacity.AllocatedCapacity.HasValue)
         {
             var totalCount = await _uow.Repository<ExamRegistration>().Entities
-                .CountAsync(
-                    x => x.UniversityExamCapacityId == capacity.Id,
-                    cancellationToken);
+     .CountAsync(
+         x => x.UniversityExamCapacityId == capacity.Id &&
+              x.IsActive &&
+              !x.IsDeleted,
+         cancellationToken);
 
             if (totalCount >= capacity.AllocatedCapacity.Value)
                 throw new BadRequestException(ApiMessages.ExamRegistration.M018);
@@ -269,9 +274,12 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
             throw new BadRequestException(ApiMessages.ExamRegistration.M019);
 
         var item = await _uow.Repository<ExamRegistration>().Entities
-            .Include(x => x.CustomFieldValues)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-
+           .Include(x => x.CustomFieldValues)
+           .FirstOrDefaultAsync(
+               x => x.Id == id &&
+                    x.IsActive &&
+                    !x.IsDeleted,
+               cancellationToken);
         if (item is null)
             throw new NotFoundException(ApiMessages.ExamRegistration.M020);
 
@@ -353,11 +361,13 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
             if (capacity.OwnCapacity.HasValue)
             {
                 var ownCount = await _uow.Repository<ExamRegistration>().Entities
-                    .CountAsync(
-                        x => x.UniversityExamCapacityId == capacity.Id &&
-                             x.UniversityId == capacity.UniversityId &&
-                             x.Id != id,
-                        cancellationToken);
+    .CountAsync(
+        x => x.UniversityExamCapacityId == capacity.Id &&
+             x.UniversityId == capacity.UniversityId &&
+             x.IsActive &&
+             !x.IsDeleted &&
+             x.Id != id,
+        cancellationToken);
 
                 if (ownCount >= capacity.OwnCapacity.Value)
                     throw new BadRequestException(ApiMessages.ExamRegistration.M014);
@@ -377,10 +387,12 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
                 throw new BadRequestException(ApiMessages.ExamRegistration.M016);
 
             var guestCount = await _uow.Repository<ExamRegistration>().Entities
-                .CountAsync(
-                    x => x.UniversityExamGuestCapacityId == guestCapacity.Id &&
-                         x.Id != id,
-                    cancellationToken);
+              .CountAsync(
+                  x => x.UniversityExamGuestCapacityId == guestCapacity.Id &&
+                       x.IsActive &&
+                       !x.IsDeleted &&
+                       x.Id != id,
+                  cancellationToken);
 
             if (guestCount >= guestCapacity.Capacity)
                 throw new BadRequestException(ApiMessages.ExamRegistration.M017);
@@ -389,11 +401,12 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
         if (capacity.AllocatedCapacity.HasValue)
         {
             var totalCount = await _uow.Repository<ExamRegistration>().Entities
-                .CountAsync(
-                    x => x.UniversityExamCapacityId == capacity.Id &&
-                         x.Id != id,
-                    cancellationToken);
-
+            .CountAsync(
+                x => x.UniversityExamCapacityId == capacity.Id &&
+                     x.IsActive &&
+                     !x.IsDeleted &&
+                     x.Id != id,
+                cancellationToken);
             if (totalCount >= capacity.AllocatedCapacity.Value)
                 throw new BadRequestException(ApiMessages.ExamRegistration.M018);
         }
@@ -821,13 +834,16 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
         return false;
     }
 
-
-    public async Task<(List<UniversityExamCapacity> Capacities, List<ExamCustomField> CustomFields)>
-    GetRegistrationOptionsAsync(
-        Guid examId,
-        int universityId,
-        Guid userId,
-        CancellationToken cancellationToken)
+    public async Task<(
+    List<UniversityExamCapacity> Capacities,
+    List<ExamCustomField> CustomFields,
+    Dictionary<Guid, int?> RemainingCapacities)>
+GetRegistrationOptionsAsync(
+    Guid examId,
+    int universityId,
+    Guid userId,
+    Guid? registrationId,
+    CancellationToken cancellationToken)
     {
         if (examId == Guid.Empty)
             throw new BadRequestException(ApiMessages.ExamRegistration.M028);
@@ -842,18 +858,43 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
 
         var now = DateTime.UtcNow;
 
+        // بررسی بازه زمانی متناسب با نوع عملیات
         var examExists = await _uow.Repository<Exam>().Entities
             .AnyAsync(x =>
                 x.Id == examId &&
                 x.IsActive &&
-                ((x.RegistrationStartDate <= now && x.RegistrationEndDate >= now) ||
-                 (x.EditStartDate != null && x.EditEndDate != null &&
-                  x.EditStartDate <= now && x.EditEndDate >= now)),
+                (
+                    registrationId.HasValue
+                        ? x.EditStartDate != null &&
+                          x.EditEndDate != null &&
+                          x.EditStartDate <= now &&
+                          x.EditEndDate >= now
+                        : x.RegistrationStartDate <= now &&
+                          x.RegistrationEndDate >= now
+                ),
                 cancellationToken);
 
         if (!examExists)
             throw new BadRequestException(ApiMessages.ExamRegistration.M029);
 
+        // در حالت ویرایش، ثبت‌نام باید متعلق به همین آزمون و دانشگاه باشد.
+        if (registrationId.HasValue)
+        {
+            var registrationExists =
+                await _uow.Repository<ExamRegistration>().Entities
+                    .AnyAsync(x =>
+                        x.Id == registrationId.Value &&
+                        x.ExamId == examId &&
+                        x.UniversityId == universityId &&
+                        x.IsActive &&
+                        !x.IsDeleted,
+                        cancellationToken);
+
+            if (!registrationExists)
+                throw new NotFoundException(ApiMessages.ExamRegistration.M020);
+        }
+
+        // دریافت ظرفیت‌های دانشگاه اصلی و ظرفیت‌های مهمان مربوط به دانشگاه داوطلب
         var capacities = await _uow.Repository<UniversityExamCapacity>().Entities
             .AsNoTracking()
             .Where(x =>
@@ -864,24 +905,122 @@ public sealed class ExamRegistrationService : IExamRegistrationService, IScopedD
                     x.UniversityId == universityId ||
                     x.GuestCapacities.Any(g =>
                         g.IsActive &&
-                        g.GuestUniversityId == universityId)
+                        g.GuestUniversityId == universityId &&
+                        g.GuestUniversity.IsActive)
                 ))
             .Include(x => x.University)
             .Include(x => x.GuestCapacities
                 .Where(g =>
                     g.IsActive &&
-                    g.GuestUniversityId == universityId))
-                .ThenInclude(x => x.GuestUniversity)
+                    g.GuestUniversityId == universityId &&
+                    g.GuestUniversity.IsActive))
+                .ThenInclude(g => g.GuestUniversity)
             .OrderBy(x => x.University.Title)
             .ToListAsync(cancellationToken);
 
+        // شناسه ظرفیت‌ها برای استفاده در Query شمارش ثبت‌نام‌ها
+        var capacityIds = capacities
+            .Select(x => x.Id)
+            .ToList();
+
+        // دریافت تعداد ثبت‌نام‌های معتبر هر ظرفیت
+        // ثبت‌نام فعلی در حالت ویرایش از شمارش حذف می‌شود.
+        var registrationCounts = await _uow.Repository<ExamRegistration>().Entities
+            .AsNoTracking()
+            .Where(x =>
+                x.ExamId == examId &&
+                capacityIds.Contains(x.UniversityExamCapacityId) &&
+                x.IsActive &&
+                !x.IsDeleted &&
+                (!registrationId.HasValue || x.Id != registrationId.Value))
+            .GroupBy(x => new
+            {
+                x.UniversityExamCapacityId,
+                x.UniversityId,
+                x.UniversityExamGuestCapacityId
+            })
+            .Select(g => new
+            {
+                g.Key.UniversityExamCapacityId,
+                g.Key.UniversityId,
+                g.Key.UniversityExamGuestCapacityId,
+                Count = g.Count()
+            })
+            .ToListAsync(cancellationToken);
+
+        // محاسبه ظرفیت باقی‌مانده برای دانشگاه داوطلب
+        var remainingCapacities = capacities.ToDictionary(
+            capacity => capacity.Id,
+            capacity =>
+            {
+                var isOwnUniversity =
+                    capacity.UniversityId == universityId;
+
+                // ظرفیت اختصاصی دانشگاه اصلی یا دانشگاه مهمان
+                var guestCapacity = isOwnUniversity
+                    ? null
+                    : capacity.GuestCapacities.FirstOrDefault();
+
+                var capacityLimit = isOwnUniversity
+                    ? capacity.OwnCapacity
+                    : guestCapacity?.Capacity;
+
+                // تعداد ثبت‌نام‌های دانشگاه در ظرفیت اختصاصی خودش
+                var registeredCount = isOwnUniversity
+                    ? registrationCounts
+                        .Where(x =>
+                            x.UniversityExamCapacityId == capacity.Id &&
+                            x.UniversityId == universityId)
+                        .Sum(x => x.Count)
+                    : registrationCounts
+                        .Where(x =>
+                            x.UniversityExamCapacityId == capacity.Id &&
+                            x.UniversityExamGuestCapacityId == guestCapacity!.Id)
+                        .Sum(x => x.Count);
+
+                // ظرفیت باقی‌مانده اختصاصی دانشگاه
+                int? ownRemaining = capacityLimit.HasValue
+                    ? Math.Max(0, capacityLimit.Value - registeredCount)
+                    : null;
+
+                // تعداد کل ثبت‌نام‌های معتبر در محل آزمون
+                var totalRegisteredCount = registrationCounts
+                    .Where(x =>
+                        x.UniversityExamCapacityId == capacity.Id)
+                    .Sum(x => x.Count);
+
+                // ظرفیت باقی‌مانده کل محل آزمون
+                int? totalRemaining = capacity.AllocatedCapacity.HasValue
+                    ? Math.Max(
+                        0,
+                        capacity.AllocatedCapacity.Value - totalRegisteredCount)
+                    : null;
+
+                // اگر هر دو ظرفیت تعریف شده باشند، مقدار کمتر ملاک است.
+                // اگر فقط یکی تعریف شده باشد، همان ملاک خواهد بود.
+                // اگر هیچ‌کدام تعریف نشده باشند، مقدار null برمی‌گردد.
+                if (ownRemaining.HasValue && totalRemaining.HasValue)
+                    return (int?)Math.Min(
+                        ownRemaining.Value,
+                        totalRemaining.Value);
+
+                return ownRemaining ?? totalRemaining;
+            });
+
+        // دریافت فیلدهای اختصاصی فرم ثبت‌نام
         var customFields = await _uow.Repository<ExamCustomField>().Entities
             .AsNoTracking()
-            .Where(x => x.ExamId == examId && x.IsActive)
+            .Where(x =>
+                x.ExamId == examId &&
+                x.IsActive)
             .OrderBy(x => x.DisplayOrder)
             .ToListAsync(cancellationToken);
 
-        return (capacities, customFields);
+        return (
+            capacities,
+            customFields,
+            remainingCapacities);
     }
+
+
 }
-    
