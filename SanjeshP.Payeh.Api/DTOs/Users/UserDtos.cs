@@ -47,16 +47,12 @@ namespace SanjeshP.Payeh.Api.Models.Users
     {
         [Required(ErrorMessage = "نام کاربری الزامی است")]
         [StringLength(50, MinimumLength = 3, ErrorMessage = "نام کاربری باید بین 3 تا 50 کاراکتر باشد")]
-        [RegularExpression(
-            @"^[a-zA-Z][a-zA-Z0-9._]*$",
-            ErrorMessage = "نام کاربری باید با حرف انگلیسی شروع شود و فقط شامل حروف، عدد، نقطه و زیرخط باشد")]
+        [RegularExpression(@"^[a-zA-Z0-9._]*$",ErrorMessage = "نام کاربری باید با حرف انگلیسی شروع شود و فقط شامل حروف، عدد، نقطه و زیرخط باشد")]
         [Display(Name = "نام کاربری")]
         public string UserName { get; set; } = null!;
 
         [Required(ErrorMessage = "شماره موبایل الزامی است")]
-        [RegularExpression(
-            @"^(\+98|0098|98|0)?9\d{9}$",
-            ErrorMessage = "شماره موبایل معتبر نیست")]
+        [RegularExpression(@"^(\+98|0098|98|0)?9\d{9}$",ErrorMessage = "شماره موبایل معتبر نیست")]
         [Display(Name = "شماره موبایل")]
         public string PhoneNumber { get; set; } = null!;
 
@@ -127,7 +123,7 @@ namespace SanjeshP.Payeh.Api.Models.Users
     {
         [StringLength(50, MinimumLength = 3, ErrorMessage = "نام کاربری باید بین 3 تا 50 کاراکتر باشد")]
         [RegularExpression(
-            @"^[a-zA-Z][a-zA-Z0-9._]*$",
+            @"^[a-zA-Z0-9._]*$",
             ErrorMessage = "نام کاربری باید با حرف انگلیسی شروع شود و فقط شامل حروف، عدد، نقطه و زیرخط باشد")]
         [Display(Name = "نام کاربری")]
         public string? UserName { get; set; }

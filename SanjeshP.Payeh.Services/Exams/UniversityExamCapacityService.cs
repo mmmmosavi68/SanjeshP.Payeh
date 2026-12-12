@@ -112,12 +112,9 @@ public sealed class UniversityExamCapacityService
         }
 
         var isElectronic =
-            selectedExam.ExamMode?.Title?.Trim() == "الکترونیکی";
+      selectedExam.ExamMode?.Title?.Trim() == "الکترونیکی";
 
-        // ---------------------------------------------------------
         // کنترل ظرفیت دانشگاه در آزمون‌های الکترونیکی این نوبت
-        // ---------------------------------------------------------
-
         if (isElectronic)
         {
             var allocatedInOtherExams =
@@ -136,34 +133,25 @@ public sealed class UniversityExamCapacityService
                     $"مجموع ظرفیت آزمون‌های الکترونیکی این نوبت ({totalAllocated}) " +
                     $"از ظرفیت تأییدشده دانشگاه ({university.CapacityApproved}) بیشتر است.");
             }
+        }
 
-            // -----------------------------------------------------
-            // کنترل ظرفیت مهمان‌های تعریف‌شده قبلی
-            //
-            // مجموع ظرفیت مهمان‌ها نباید از ظرفیت جدید مهمان
-            // (AllocatedCapacity - OwnCapacity) بیشتر باشد.
-            //
-            // این کنترل هنگام کاهش ظرفیت کل یا افزایش ظرفیت خودی
-            // نیز اعمال می‌شود.
-            // -----------------------------------------------------
+        // کنترل مجموع ظرفیت دانشگاه‌های مهمان
+        // این کنترل هنگام ویرایش ظرفیت اصلی برای هر دو نوع آزمون اعمال می‌شود.
+        if (capacity is not null)
+        {
+            var guestCapacityLimit = allocatedCapacity - ownCapacity;
 
-            var guestCapacityLimit =
-                allocatedCapacity - ownCapacity;
+            var totalGuestCapacity =
+                await _repository.GetTotalGuestCapacityAsync(
+                    capacity.Id,
+                    cancellationToken);
 
-            if (capacity is not null)
+            if (totalGuestCapacity > guestCapacityLimit)
             {
-                var totalGuestCapacity =
-                    await _repository.GetTotalGuestCapacityAsync(
-                        capacity.Id,
-                        cancellationToken);
-
-                if (totalGuestCapacity > guestCapacityLimit)
-                {
-                    throw new BadRequestException(
-                        $"مجموع ظرفیت دانشگاه‌های مهمان ({totalGuestCapacity}) " +
-                        $"از ظرفیت مجاز جدید مهمان ({guestCapacityLimit}) بیشتر است. " +
-                        "ابتدا ظرفیت دانشگاه‌های مهمان را کاهش دهید.");
-                }
+                throw new BadRequestException(
+                    $"مجموع ظرفیت دانشگاه‌های مهمان ({totalGuestCapacity}) " +
+                    $"از ظرفیت مجاز مهمان ({guestCapacityLimit}) بیشتر است. " +
+                    "ابتدا ظرفیت دانشگاه‌های مهمان را کاهش دهید.");
             }
         }
 
@@ -379,45 +367,46 @@ public sealed class UniversityExamCapacityService
         // محدودیت مجموع ظرفیت مهمان اعمال نمی‌شود.
         // ---------------------------------------------------------
 
-        var isElectronic =
-            selectedExam.ExamMode?.Title?.Trim() == "الکترونیکی";
 
-        if (isElectronic)
+        // ---------------------------------------------------------
+        // کنترل مجموع ظرفیت دانشگاه‌های مهمان
+        // برای آزمون کاغذی و الکترونیکی
+        // ---------------------------------------------------------
+
+        if (guestCapacityLimit <= 0)
         {
-            if (guestCapacityLimit <= 0)
-            {
-                throw new BadRequestException(
-                    ApiMessages.UniversityExamCapacity.M016);
-            }
-
-            // مجموع ظرفیت مهمان‌های فعال فعلی
-            var totalGuestCapacity =
-                await _repository.GetTotalGuestCapacityAsync(
-                    universityExamCapacity.Id,
-                    cancellationToken);
-
-            // ظرفیت قبلی همین دانشگاه
-            // فقط در صورتی از مجموع کم می‌شود که قبلاً فعال بوده باشد.
-            var previousCapacity = 0;
-
-            if (guestCapacity is not null &&
-                guestCapacity.IsActive &&
-                !guestCapacity.IsDeleted)
-            {
-                previousCapacity = guestCapacity.Capacity;
-            }
-
-            // محاسبه مجموع ظرفیت پس از ثبت یا ویرایش
-            var newTotalGuestCapacity =
-                totalGuestCapacity - previousCapacity + capacity;
-
-            if (newTotalGuestCapacity > guestCapacityLimit)
-            {
-                throw new BadRequestException(
-                    $"مجموع ظرفیت دانشگاه‌های مهمان ({newTotalGuestCapacity}) " +
-                    $"از ظرفیت مجاز مهمان ({guestCapacityLimit}) بیشتر است.");
-            }
+            throw new BadRequestException(
+                ApiMessages.UniversityExamCapacity.M016);
         }
+
+        // مجموع ظرفیت مهمان‌های فعال فعلی
+        var totalGuestCapacity =
+            await _repository.GetTotalGuestCapacityAsync(
+                universityExamCapacity.Id,
+                cancellationToken);
+
+        // ظرفیت قبلی همین دانشگاه
+        // برای جلوگیری از دوباره‌شماری در زمان ویرایش
+        var previousCapacity = 0;
+
+        if (guestCapacity is not null &&
+            guestCapacity.IsActive &&
+            !guestCapacity.IsDeleted)
+        {
+            previousCapacity = guestCapacity.Capacity;
+        }
+
+        // مجموع ظرفیت پس از ثبت یا ویرایش
+        var newTotalGuestCapacity =
+            totalGuestCapacity - previousCapacity + capacity;
+
+        if (newTotalGuestCapacity > guestCapacityLimit)
+        {
+            throw new BadRequestException(
+                $"مجموع ظرفیت دانشگاه‌های مهمان ({newTotalGuestCapacity}) " +
+                $"از ظرفیت مجاز مهمان ({guestCapacityLimit}) بیشتر است.");
+        }
+
 
         // ---------------------------------------------------------
         // ثبت ظرفیت جدید یا ویرایش / بازیابی رکورد قبلی
